@@ -2,3 +2,7 @@
 fine_tune_model_best.keras
 venv/
 static/foody_images/
+
+# Runtime account database
+/data/smart_tourism.db
+/data/smart_tourism.db-*

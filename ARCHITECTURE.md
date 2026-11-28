@@ -1,6 +1,6 @@
 # Architecture
 
-Flask serves Jinja templates and JSON endpoints. Browser JavaScript sends requests to the same Flask app, which reads local data and calls external services. The [README](README.md) has the local setup and test commands.
+Flask serves Jinja templates and JSON endpoints. Browser JavaScript sends requests to the same Flask app, which reads local data and calls external services. See the [feature guide](docs/FEATURES.md) for user flows and the [README](README.md) for local setup and test commands.
 
 ## From a dish photo to restaurant recommendations
 
@@ -69,7 +69,7 @@ Flask sends coordinates to OpenRouteService in longitude, latitude order. It ret
 | Store | Data | Code |
 | --- | --- | --- |
 | `Web/data/foody_data.sqlite` | Restaurant catalog used for browsing, recommendations, and destination coordinates | [Catalog loader](Web/FoodLoading.py) |
-| `Web/data/smart_tourism.db` | Accounts, email verification codes, favorites, posts, comments, and reactions | [SQLite access](Web/database.py) |
+| `Web/data/smart_tourism.db` | Accounts, email verification codes, favorites, posts, comments, and reactions. Flask creates this database on startup. | [SQLite access](Web/database.py) |
 | MongoDB | Saved chatbot responses for signed-in users, grouped by username | [Response storage](Web/SaveAnswer.py) |
 
 Opening the chatbot page clears the response collections in the configured MongoDB test database. Saved responses are temporary, and opening the page can clear responses for other users of that instance. [Chatbot page handler](Web/app.py) · [Reset implementation](Web/SaveAnswer.py)
