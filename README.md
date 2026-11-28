@@ -1,344 +1,81 @@
-# 📘 WEBSITE SETUP & RUNNING GUIDE (FLASK)
+# Vietnamese Food Assistant
 
-This document provides step-by-step instructions for **lecturers** to install and run the Flask-based website on a local machine using VS Code.
+Vietnamese Food Assistant is a Flask web app for travelers exploring Vietnamese food in Ho Chi Minh City. Ask where to try a dish, upload a photo if you don't know its name, and get driving directions to a restaurant.
 
----
+## What you can do
 
-## 1️⃣ System Requirements
+- Find restaurants by dish and area, browse listings, and save favorite places to your account.
+- Ask the chatbot for dish suggestions, a one-day meal plan, or background on Vietnamese food.
+- Switch the interface between Vietnamese and English, convert currencies to or from VND, identify a banknote from a photo, and share dining notes in the community feed.
 
-This website is built using **Flask (Python Web Framework)**.
+## How it works
 
-Please make sure the system has:
+The Flask app renders Jinja templates and serves JSON endpoints used by the browser. It includes a SQLite catalog with 1,944 restaurant records collected from Foody in Ho Chi Minh City. A second SQLite database stores accounts, favorites, and community posts. MongoDB stores chatbot responses for signed-in users during a session.
 
-- **Python** ≥ 3.12   
-- **pip** (Python package manager)  
-- **Git** (recommended, optional)
+1. **Identify a dish.** The [recognition module](Web/FoodRecognition.py) sends the uploaded photo to Gemini 2.5 Flash. The browser adds the predicted dish name to the chatbot request.
+2. **Find a restaurant.** The [chatbot](Web/Search_Clone_2.py) uses Gemini to extract details from the request and calls Geoapify to resolve a location when one is provided. It filters the SQLite catalog by dish and available location data, ranks candidates by rating and distance, and passes the candidates to Gemini to compose recommendations. In meal-plan mode, it looks up nutrition data through Spoonacular when available.
+3. **Get directions.** The [routing module](Web/Routing.py) geocodes the starting address with Goong and prefers stored restaurant coordinates for the destination. OpenRouteService returns a driving route, which Leaflet displays on the map.
 
-Check versions using:
+See the [architecture guide](ARCHITECTURE.md) for the request flows and data stores.
+
+## Run locally
+
+Use Python 3.12. From the repository root, create a virtual environment and install the dependencies.
+
 ```bash
-python --version
-pip --version
-```
-
----
-
-## 2️⃣ Project Directory Structure
-```
-Web/
-├── data/                # Database
-├── static/              # Static files (CSS, JS, images)
-│   └── images/          # 📂 Large image folder
-├── templates/           # HTML templates (Jinja2)
-├── testing/             # Unit test
-├── app.py/              # Main entry file 
-├── auth.py/             # Login/Register
-├── Currency.py/         # Currency Converter
-├── database.py/         # Handling all SQLite operations
-├── extensions.py/       # Initialize OAuth support
-├── FoodLoading.py/      # Load food data to render
-├── FoodRecognition.py/  # Food recognition
-├── lang.py/             # Language support (EN/VI)
-├── requirements.txt/    # Important libraries
-├── Routing.py/          # Draw route and map
-├── SaveAnswer.py/       # Save user answer for chatbot
-└── Search_Clone_2.py/   # Chatbot 
-```
-
-📌 **Note:** The `images/` folder is relatively large, so copying or extracting the project may take additional time.
-
----
-
-## 3️⃣ Create & Activate a Virtual Environment (Recommended)
-
-### ▶️ On Windows
-```bash
+cd Web
 python -m venv venv
-venv\Scripts\activate
-```
-
-### ▶️ On macOS / Linux
-```bash
-python3 -m venv venv
 source venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
-Once activated, `(venv)` will appear at the beginning of the terminal line.
+On Windows PowerShell, use `.\venv\Scripts\Activate.ps1` in place of the `source` command.
 
----
+Create `Web/.env` beside [app.py](Web/app.py) and add your own credentials. The app requires `GOOGLE_API_KEY`, `GEOAPIFY_API_KEY`, `SPOONACULAR_API_KEY`, and `ORS_API_KEY` at startup. Set a unique `SECRET_KEY` for Flask sessions.
 
-## 4️⃣ Install Required Dependencies
+| Feature | Environment variables |
+| --- | --- |
+| Gemini chat, dish recognition, and banknote recognition | `GOOGLE_API_KEY` |
+| Location-based restaurant recommendations | `GEOAPIFY_API_KEY` |
+| Map and driving directions | `GOONG_API_KEY`, `ORS_API_KEY` |
+| Nutrition lookup for meal plans | `SPOONACULAR_API_KEY` |
+| Currency conversion | `CURRENCY_API_KEY` |
+| Chatbot response history | `MONGODB_URI` pointing to a dedicated local development instance |
+| Email verification | `SENDER_EMAIL`, `SENDER_PASSWORD` |
+| Google sign-in | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| GitHub sign-in | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
 
-All required libraries are listed in **`requirements.txt`**.
+For OAuth, register `http://127.0.0.1:5000/login/google/callback` or `http://127.0.0.1:5000/login/github/callback` with the corresponding provider and use the same host when opening the app.
 
-Run:
+Both SQLite databases are included. The restaurant photo collection was part of the original course submission. If you have a copy, place it at `Web/static/foody_images/`.
+
+From `Web/`, start the local development server and open [http://127.0.0.1:5000/](http://127.0.0.1:5000/).
+
 ```bash
-pip install -r requirements.txt
+python -X utf8 app.py
 ```
 
-⏳ This process may take a few minutes depending on internet speed.
+## Tests
 
----
+Run the [test files](Web/testing/) separately from `Web/`. Several replace dependencies during import, so separate processes keep those mocks isolated. The image recognition and routing tests need nonempty `GOOGLE_API_KEY` and `ORS_API_KEY` values, respectively. Placeholders work for the mocked tests. UTF-8 mode lets the tests print Vietnamese diagnostics in redirected Windows output.
 
-## 5️⃣ Configure Environment Variables (`.env`)
-
-A pre-configured **`.env` file is already included in the submitted ZIP file**.
-
-### ✅ Steps for the lecturer:
-1. Download and extract the project ZIP file.
-2. Locate the provided **`.env`** file inside the ZIP package.
-3. Copy or move the **`.env`** file into the **Web (project root) directory**.
-
-📌 **Important:**
-- Please ensure the `.env` file is placed at the **same level as `app.py` / `requirements.txt`**.
-- No additional configuration is required.
-- The `.env` file already contains all necessary environment variables
-
----
-## 6️⃣ Download & Configure `foody_images` Folder
-
-A large image folder named **`foody_images`** is included in the submitted ZIP file.
-
-### ✅ Steps for the lecturer:
-1. Download and extract the project ZIP file.
-2. Locate the **`foody_images/`** folder inside the ZIP package.
-3. Copy the entire **`foody_images/`** folder into the following directory:
-
-```text
-Web/static/
-```
-
-📌 **Important:**
-- Please make sure the folder name remains **exactly `foody_images`**.
-- Do not rename or modify the folder structure.
-- This folder contains image assets required for food display features.
-
----
-
-## 7️⃣ Run the Flask Application
-
-### ▶️ Method 1: Run directly
 ```bash
-python app.py
+python -X utf8 testing/test_chatbot.py
+python -X utf8 testing/test_currency.py
+python -X utf8 testing/test_favorite.py
+python -X utf8 testing/test_food_recognition.py
+python -X utf8 testing/test_register.py
+python -X utf8 testing/test_routing.py
 ```
 
-### ▶️ Method 2: Using Flask CLI
-```bash
-flask run
-```
+## Team contributions
 
-If successful, the terminal will display:
-```text
-Running on http://127.0.0.1:5000/
-```
+This was a seven-person course project. I'm Hoàng Khải (Kiro), the team lead. I assigned tasks and obtained API keys for the integrations. I downloaded the 30VNFoods dataset and ran training for an experimental dish classifier. The final app uses Gemini for dish recognition. My commits also include the local setup guide and [mocked tests for adding favorites](Web/testing/test_favorite.py) with and without a signed-in session. I used AI coding assistance throughout development.
 
-➡️ Open a browser and visit: **http://127.0.0.1:5000/**
+## Known limitations
 
----
-
-## 8️⃣ Common Issues & Troubleshooting
-
-### ❌ Error: `ModuleNotFoundError`
-➡️ Dependencies are missing. Run:
-```bash
-pip install -r requirements.txt
-```
-
-### ❌ Images not loading
-➡️ Check that: The `static/images/` folder exists
-
-### ❌ `.env` variables not working
-➡️ Make sure the following package is installed:
-```bash
-pip install python-dotenv
-```
-
-# 🧪 UNIT TEST RUNNING GUIDE
-
-This document explains the **unit test directory structure** and **how to run unit test files using Python**.
-
----
-
-## 1️⃣ Unit Test Directory Structure
-
-All unit test files are located inside the `testing` folder with the following structure:
-
-```text
-testing/
-├── test_chatbot.py
-├── test_currency.py
-├── test_favorite.py
-├── test_food_recognition.py
-├── test_register.py
-└── test_routing.py
-```
-Notes:
-- The testing/ folder contains all unit test files
-- Each test_*.py is responsible for testing a specific module
-## 2️⃣ How to Run Unit Tests
-Open terminal/Command Prompt at the Web directory and execute:
-```bash
-python .\testing\file_name.py
-```
-Example:
-```bash
-python .testing\test_chatbot.py
-```
-# 🧪 Unit Test Coverage Summary – Search_Clone_2
-
-This unit test suite covers the following main areas of the `Search_Clone_2` module:
-
-- **Environment setup**
-  - API key initialization
-  - Safe module importing with mocked dependencies
-
-- **Helper functions**
-  - Distance calculation (`haversine`)
-  - Geographic bounding box calculation
-  - Opening-hour validation logic
-
-- **External API wrappers**
-  - Location coordinates retrieval (Geoapify)
-  - Nutrition information lookup (Spoonacular)
-
-- **AI-based intent routing**
-  - User intent classification
-  - Culture-related question handling
-
-- **Core application logic**
-  - Restaurant recommendation workflow
-  - Daily menu planning logic
-
-- **Main integration flow**
-  - User request handling via `replyToUser`
-  - Correct handler dispatch based on detected task
-  - Safe persistence calls with mocked database saver
-
-All external services, databases, and AI models are fully mocked to ensure isolated, reliable, and repeatable unit tests.
-# 🧪 Unit Test Coverage Summary – Currency Module
-
-The unit tests for the `Currency` module cover the following key areas:
-
-- **Environment initialization**
-  - API keys are loaded correctly from environment variables
-  - Module imports safely with test configuration
-
-- **Exchange rate API handling**
-  - Successful exchange rate retrieval
-  - API error responses (e.g. invalid key)
-  - Network or unexpected exceptions
-
-- **Currency conversion logic**
-  - Foreign currency → VND conversion
-  - VND → foreign currency conversion
-  - Proper handling when exchange rate retrieval fails
-
-- **AI-based money recognition (Gemini Vision)**
-  - Successful recognition of a single banknote
-  - Rejection when multiple items are detected
-  - Graceful handling of Gemini API exceptions
-
-All external services (exchange rate API and Gemini AI) are fully mocked to ensure isolated, stable, and repeatable unit tests.
-# 🧪 Unit Test Coverage Summary – Favorite Feature
-
-The unit tests cover the following aspects of the **Favorite** functionality:
-
-- **Application initialization**
-  - Flask app loaded successfully with all dependent modules mocked
-  - Authentication decorator (`login_required`) safely bypassed for testing
-
-- **User session handling**
-  - Simulated logged-in user via Flask session
-  - Handling of unauthenticated requests
-
-- **Favorite management**
-  - Adding a place to favorites when the user is logged in
-  - Correct interaction with the database layer (`add_favorite`)
-  - Proper JSON response on successful favorite addition
-
-- **Access control**
-  - Rejecting favorite actions when the user is not logged in (401 Unauthorized)
-
-- **External dependency isolation**
-  - Database operations fully mocked
-  - Routing, Currency, FoodRecognition, and other modules mocked
-
-These tests ensure the favorite feature behaves correctly for both authenticated and unauthenticated users without relying on real databases or authentication services.
-
-# 🧪 Unit Test Coverage Summary – FoodRecognition Module
-
-The unit tests for the `FoodRecognition` module cover the following aspects:
-
-- **Flask application context**
-  - Proper handling of requests within an active Flask app context
-
-- **AI-based food image recognition**
-  - Recognition from blurred food images
-  - Recognition from high-resolution food images
-  - Handling of non-food images
-  - Handling of corrupted or unreadable images
-
-- **Response validation**
-  - Correct HTTP status codes
-  - Correct JSON response structure
-  - Proper extraction of recognized food names
-
-- **External dependency isolation**
-  - Gemini AI model fully mocked
-  - No real image uploads or external API calls
-
-These tests ensure that the image-to-food recognition pipeline behaves correctly across common and edge-case scenarios.
-# 🧪 Unit Test Coverage Summary – User Registration (Auth Module)
-
-The unit tests cover the following registration-related scenarios:
-
-- **Application setup**
-  - Flask app initialization with mocked environment variables
-  - Safe app startup with all external modules mocked
-
-- **Input validation**
-  - Empty registration fields
-  - Weak password detection
-  - Duplicate username detection
-
-- **Registration edge cases**
-  - Preventing registration when username already exists
-  - Ensuring OTP email is NOT sent if validation fails
-
-- **Successful registration flow**
-  - New user registration with valid data
-  - OTP generation and email sending
-  - Redirect to OTP confirmation step
-
-- **External dependency isolation**
-  - Database access mocked
-  - Email sending mocked
-  - Password strength checking mocked
-
-These tests ensure the registration flow handles both error cases and successful scenarios correctly without relying on real databases or email services.
-# 🧪 Unit Test Coverage Summary – Routing Module (Edge Cases)
-
-The unit tests cover the following routing-related scenarios:
-
-- **Flask context handling**
-  - Proper execution within an active Flask application context
-
-- **Input validation**
-  - Origin address provided as a number
-  - Destination provided as an invalid or weird string
-
-- **Address resolution logic**
-  - Same origin and destination handling
-  - Ambiguous destination address resolution
-  - Non-existent destination address handling
-
-- **Routing behavior**
-  - Normal routing flow with valid coordinates
-  - Handling of impossible routes (e.g. Vietnam → Italy)
-  - Proper error responses when routing service fails
-
-- **External dependency isolation**
-  - Geocoding mocked
-  - Database coordinate lookup mocked
-  - Routing service (ORS) mocked
-
-These tests ensure the routing logic behaves correctly across common edge cases and failure scenarios without relying on real map services.
+- The Foody catalog is a snapshot for Ho Chi Minh City. Prices, opening hours, and listings can be out of date.
+- The chatbot and other API-backed features depend on network access and provider quotas. Nutrition data is unavailable for some dishes.
+- The app requests Gemini 2.5 Flash. Google is retiring that model and plans to route API requests to Gemini 3.5 Flash-Lite starting December 1, 2026. Compatibility with the replacement is unverified. [Google's deprecation notice](https://aistudio.google.com/docs/deprecations#gemini-2.5-flash-models)
+- Opening the chatbot page clears saved responses in the configured MongoDB test database. Use a dedicated development instance.
+- A restaurant search with no catalog matches can fail while formatting the chatbot response.
